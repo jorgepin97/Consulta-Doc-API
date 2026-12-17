@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Administración · API de validación por cédula</title>
+<style>
+  :root { --bg:#f6f7f9; --card:#fff; --ink:#1d2330; --mute:#667085; --line:#e4e7ec; --brand:#1f5eff; --ok:#12805c; --warn:#b54708; --bad:#b42318; }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--ink); }
+  header { background:var(--ink); color:#fff; padding:14px 24px; display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:16px; margin:0; font-weight:600; }
+  header .base { color:#c7cdd8; font-family:ui-monospace,Menlo,monospace; font-size:12px; }
+  main { max-width:1100px; margin:24px auto; padding:0 16px; display:grid; gap:16px; grid-template-columns: 1fr 1fr; }
+  section { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:16px; }
+  section.full { grid-column: 1 / -1; }
+  h2 { font-size:14px; margin:0 0 12px; text-transform:uppercase; letter-spacing:.04em; color:var(--mute); }
+  label { display:block; font-size:12px; color:var(--mute); margin-bottom:4px; }
+  input, select { width:100%; padding:8px 10px; border:1px solid var(--line); border-radius:6px; font:inherit; background:#fff; }
+  .row { display:flex; gap:8px; align-items:flex-end; flex-wrap:wrap; }
+  .row > div { flex:1; min-width:120px; }
+  .row > div.btn { flex:0 0 auto; min-width:0; }
+  button { white-space:nowrap; }
+  button { padding:8px 14px; border-radius:6px; border:1px solid var(--line); background:#fff; font:inherit; cursor:pointer; }
+  button.primary { background:var(--brand); border-color:var(--brand); color:#fff; }
+  button.danger { color:var(--bad); }
+  button:disabled { opacity:.5; cursor:not-allowed; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:8px 10px; border-bottom:1px solid var(--line); }
+  th { font-size:12px; color:var(--mute); font-weight:600; }
+  td.mono, .mono { font-family:ui-monospace,Menlo,monospace; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; font-weight:600; }
+  .pill.activo { background:#e7f6ef; color:var(--ok); }
+  .pill.inactivo { background:#f2f4f7; color:var(--mute); }
+  .pill.suspendido { background:#fef0e6; color:var(--warn); }
+  .yes { color:var(--ok); font-weight:600; } .no { color:var(--bad); font-weight:600; }
+  pre { background:#0f1420; color:#d7e0ef; padding:12px; border-radius:8px; overflow:auto; font-size:12px; margin:8px 0 0; min-height:60px; }
+  .status { font-size:12px; font-weight:600; }
+  .msg { font-size:13px; margin-top:8px; min-height:18px; }
+  .msg.err { color:var(--bad); } .msg.ok { color:var(--ok); }
+  .muted { color:var(--mute); font-size:12px; }
+  @media (max-width: 800px) { main { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>API de validación de usuarios por cédula</h1>
+  <span class="base" id="base"></span>
+</header>
+
+<main>
+  <section class="full">
+    <h2>1 · Token de acceso</h2>
+    <div class="row">
+      <div style="flex:3"><label for="token">Bearer Token (administración)</label><input id="token" type="password" placeholder="Pegue aquí el token" autocomplete="off"></div>
+      <div class="btn"><button class="primary" id="btnConectar">Conectar</button></div>
+    </div>
+    <div class="msg" id="msgToken"></div>
+    <p class="muted">El token se guarda solo en esta pestaña del navegador (sessionStorage) y se envía en el encabezado <span class="mono">Authorization: Bearer …</span>.</p>
+  </section>
+
+  <section>
+    <h2>2 · Crear / modificar usuario</h2>
+    <form id="formUsuario">
+      <div class="row">
+        <div><label for="fCedula">Cédula</label><input id="fCedula" inputmode="numeric" required></div>
+        <div><label for="fNombre">Nombre (opcional)</label><input id="fNombre"></div>
+      </div>
+      <div class="row" style="margin-top:8px">
+        <div><label for="fEstado">Estado</label>
+          <select id="fEstado"><option>activo</option><option>inactivo</option><option>suspendido</option></select></div>
+        <div><label for="fAutorizado">Autorizado</label>
+          <select id="fAutorizado"><option value="true">true</option><option value="false">false</option></select></div>
+        <div class="btn"><button class="primary" type="submit">Guardar</button></div>
+      </div>
+      <p class="muted">Si el estado no es <b>activo</b>, la API fuerza <b>autorizado = false</b>.</p>
+      <div class="msg" id="msgForm"></div>
+    </form>
+  </section>
+
+  <section>
+    <h2>3 · Probar consulta</h2>
+    <div class="row">
+      <div><label for="qCedula">Cédula</label><input id="qCedula" inputmode="numeric" value="100000001"></div>
+      <div class="btn"><button id="btnGet">GET</button></div>
+      <div class="btn"><button id="btnPost">POST</button></div>
+    </div>
+    <div class="muted" style="margin-top:8px">Usa el mismo token ingresado arriba.</div>
+    <div class="status" id="qStatus" style="margin-top:8px"></div>
+    <pre id="qOut">—</pre>
+  </section>
+
+  <section class="full">
+    <div class="row" style="justify-content:space-between; align-items:center; margin-bottom:8px">
+      <h2 style="margin:0">4 · Usuarios de prueba <span id="total" class="muted"></span></h2>
+      <div class="btn" style="display:flex; gap:8px">
+        <button id="btnRefrescar">Refrescar</button>
+        <button id="btnReset" class="danger">Restaurar datos iniciales</button>
+      </div>
+    </div>
+    <table>
+      <thead><tr><th>Cédula</th><th>Nombre</th><th>Estado</th><th>Autorizado</th><th>Actualizado</th><th></th></tr></thead>
+      <tbody id="tbody"><tr><td colspan="6" class="muted">Ingrese el token para cargar los usuarios.</td></tr></tbody>
+    </table>
+    <div class="msg" id="msgTabla"></div>
+  </section>
+</main>
+
+<script>
+(() => {
+  const base = location.origin;
+  document.getElementById('base').textContent = base + '/api/v1';
+  const $ = (id) => document.getElementById(id);
+
+  let token = '';
+  try { token = sessionStorage.getItem('apiToken') || ''; } catch (e) {}
+  $('token').value = token;
+
+  async function api(method, url, body) {
+    const opts = { method, headers: { 'Authorization': 'Bearer ' + token } };
+    if (body !== undefined) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+    const r = await fetch(base + url, opts);
+    let data = null; try { data = await r.json(); } catch (e) {}
+    return { status: r.status, ok: r.ok, data };
+  }
+
+  function msg(el, text, ok) { el.textContent = text; el.className = 'msg ' + (ok ? 'ok' : 'err'); }
+  function esc(s) { return String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+
+  async function cargar() {
+    if (!token) return;
+    const r = await api('GET', '/api/v1/admin/usuarios');
+    if (r.status === 401) { msg($('msgToken'), 'Token inválido (401).', false); $('tbody').innerHTML = '<tr><td colspan="6" class="muted">Sin acceso.</td></tr>'; return; }
+    if (!r.ok) { msg($('msgTabla'), 'Error al cargar (' + r.status + ').', false); return; }
+    msg($('msgToken'), 'Conectado.', true);
+    $('total').textContent = '(' + r.data.total + ')';
+    $('tbody').innerHTML = r.data.usuarios.map(u => `
+      <tr>
+        <td class="mono">${esc(u.cedula)}</td>
+        <td>${esc(u.nombre)}</td>
+        <td><span class="pill ${esc(u.estado)}">${esc(u.estado)}</span></td>
+        <td class="${u.autorizado ? 'yes' : 'no'}">${u.autorizado}</td>
+        <td class="muted">${u.actualizado ? esc(new Date(u.actualizado).toLocaleString()) : '—'}</td>
+        <td style="text-align:right; white-space:nowrap">
+          <button data-edit="${esc(u.cedula)}">Editar</button>
+          <button class="danger" data-del="${esc(u.cedula)}">Eliminar</button>
+        </td>
+      </tr>`).join('') || '<tr><td colspan="6" class="muted">No hay usuarios.</td></tr>';
+    window._usuarios = r.data.usuarios;
+  }
+
+  $('btnConectar').onclick = () => {
+    token = $('token').value.trim();
+    try { sessionStorage.setItem('apiToken', token); } catch (e) {}
+    cargar();
+  };
+  $('btnRefrescar').onclick = cargar;
+
+  $('btnReset').onclick = async () => {
+    const r = await api('POST', '/api/v1/admin/reset');
+    msg($('msgTabla'), r.ok ? 'Datos iniciales restaurados.' : 'Error (' + r.status + ').', r.ok);
+    cargar();
+  };
+
+  $('fEstado').onchange = () => { if ($('fEstado').value !== 'activo') $('fAutorizado').value = 'false'; else $('fAutorizado').value = 'true'; };
+
+  $('formUsuario').onsubmit = async (e) => {
+    e.preventDefault();
+    const cedula = $('fCedula').value.trim();
+    const body = { nombre: $('fNombre').value, estado: $('fEstado').value, autorizado: $('fAutorizado').value === 'true' };
+    const r = await api('PUT', '/api/v1/admin/usuarios/' + encodeURIComponent(cedula), body);
+    if (r.ok) { msg($('msgForm'), (r.status === 201 ? 'Usuario creado: ' : 'Usuario actualizado: ') + cedula, true); cargar(); }
+    else msg($('msgForm'), (r.data && r.data.error) || ('Error (' + r.status + ')'), false);
+  };
+
+  $('tbody').onclick = async (e) => {
+    const ced = e.target.dataset.edit || e.target.dataset.del;
+    if (!ced) return;
+    if (e.target.dataset.edit) {
+      const u = (window._usuarios || []).find(x => x.cedula === ced);
+      $('fCedula').value = u.cedula; $('fNombre').value = u.nombre || '';
+      $('fEstado').value = u.estado; $('fAutorizado').value = String(u.autorizado);
+      $('fCedula').focus();
+    } else {
+      const r = await api('DELETE', '/api/v1/admin/usuarios/' + encodeURIComponent(ced));
+      msg($('msgTabla'), r.ok ? 'Eliminado: ' + ced : 'Error (' + r.status + ').', r.ok);
+      cargar();
+    }
+  };
+
+  async function probar(metodo) {
+    const ced = $('qCedula').value.trim();
+    const r = metodo === 'GET'
+      ? await api('GET', '/api/v1/usuarios/consultar?cedula=' + encodeURIComponent(ced))
+      : await api('POST', '/api/v1/usuarios/consultar', { cedula: ced });
+    $('qStatus').textContent = metodo + ' → HTTP ' + r.status;
+    $('qStatus').style.color = r.ok ? 'var(--ok)' : 'var(--bad)';
+    $('qOut').textContent = JSON.stringify(r.data, null, 2);
+  }
+  $('btnGet').onclick = () => probar('GET');
+  $('btnPost').onclick = () => probar('POST');
+
+  cargar();
+})();
+</script>
+</body>
+</html>

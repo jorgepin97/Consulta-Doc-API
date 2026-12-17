@@ -1,0 +1,6 @@
+[
+  { "cedula": "100000001", "nombre": "Usuario Prueba 1", "estado": "activo", "autorizado": true },
+  { "cedula": "100000002", "nombre": "Usuario Prueba 2", "estado": "inactivo", "autorizado": false },
+  { "cedula": "100000003", "nombre": "Usuario Prueba 3", "estado": "suspendido", "autorizado": false },
+  { "cedula": "100000004", "nombre": "Usuario Prueba 4", "estado": "activo", "autorizado": true }
+]

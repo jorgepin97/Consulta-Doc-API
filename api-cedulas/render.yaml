@@ -1,0 +1,17 @@
+# Blueprint de Render (https://render.com) — despliegue con HTTPS público.
+# En Render: New + → Blueprint → seleccionar el repositorio. Pedirá el valor de API_TOKEN.
+services:
+  - type: web
+    name: api-validacion-cedulas
+    runtime: node
+    plan: free
+    buildCommand: npm install --omit=dev
+    startCommand: npm start
+    healthCheckPath: /health
+    envVars:
+      - key: API_TOKEN
+        sync: false        # se ingresa en el panel de Render; nunca queda en el código
+      - key: ADMIN_TOKEN
+        sync: false        # opcional; si se deja vacío se usa API_TOKEN
+      - key: NODE_VERSION
+        value: "20"
